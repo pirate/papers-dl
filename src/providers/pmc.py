@@ -12,12 +12,13 @@ from loguru import logger
 
 from parse.parse import parse_ids_from_text
 from providers import publisher
+from version import __version__
 
-SEARCH = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
+ID_CONVERTER = "https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/"
 DATASET = "https://pmc-oa-opendata.s3.amazonaws.com/"
 TIMEOUT = aiohttp.ClientTimeout(total=30)
 USER_AGENT = (
-    "Mozilla/5.0 (compatible; papers-dl/0.0.25; +https://github.com/benmuth/papers-dl)"
+    f"Mozilla/5.0 (compatible; papers-dl/{__version__}; +https://github.com/pirate/papers-dl)"
 )
 S3_NAMESPACE = {"s3": "http://s3.amazonaws.com/doc/2006-03-01/"}
 
@@ -30,26 +31,24 @@ async def get_urls(session, identifier):
     dois = parse_ids_from_text(identifier, ["doi"])
     if pmcid:
         identifier = pmcid.group().upper()
-        query = None
     elif dois:
         identifier = dois[0]["id"]
-        query = f'DOI:"{identifier}"'
-    elif identifier.isdigit():
-        query = f"EXT_ID:{identifier} AND SRC:MED"
-    else:
+    elif not identifier.isdigit():
         return []
 
     logger.info("Searching PubMed Central: {}", identifier)
     try:
-        if query:
+        # Resolve identifiers directly with NLM so a Europe PMC search outage
+        # does not also prevent downloads from the independent PMC dataset.
+        if not pmcid:
             async with session.get(
-                SEARCH,
-                params={"query": query, "format": "json"},
+                ID_CONVERTER,
+                params={"ids": identifier, "format": "json", "tool": "papers-dl"},
                 timeout=TIMEOUT,
             ) as response:
                 response.raise_for_status()
                 result = await response.json()
-            records = result.get("resultList", {}).get("result", [])
+            records = result.get("records", [])
             pmcids = [
                 record["pmcid"]
                 for record in records

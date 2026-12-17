@@ -8,7 +8,9 @@ import aiohttp
 from loguru import logger
 
 from parse.parse import parse_ids_from_text
-from providers.pmc import SEARCH, TIMEOUT
+from providers.pmc import TIMEOUT
+
+SEARCH = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
 
 
 async def get_urls(session, identifier):

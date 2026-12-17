@@ -3,10 +3,11 @@ import hashlib
 import json
 import os
 from typing import Iterable
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
+from urllib.request import Request, urlopen
 
 import aiohttp
-import pdf2doi
+import pymupdf
 from bs4 import BeautifulSoup
 from loguru import logger
 from parse.parse import parse_ids_from_text
@@ -213,6 +214,34 @@ def generate_name(content):
     return f"{pdf_hash}" + ".pdf"
 
 
+def paper_title(path, identifier):
+    # A preprint may mention several other papers, so trust the requested DOI
+    # first. Only infer a DOI when the title and identifier are both missing.
+    identifiers = parse_ids_from_text(identifier or "", ["doi"])
+    if len(identifiers) != 1:
+        with pymupdf.open(path) as paper:
+            title = (paper.metadata.get("title") or "").strip()
+            if title:
+                return title
+            identifiers = parse_ids_from_text(paper[0].get_text(), ["doi"])
+
+    if len(identifiers) == 1:
+        doi = quote(identifiers[0]["id"].rstrip(".,"))
+        request = Request(
+            f"https://doi.org/{doi}",
+            headers={"Accept": "application/citeproc+json"},
+        )
+        try:
+            with urlopen(request, timeout=15) as response:
+                metadata = json.load(response)
+                if isinstance(metadata, dict) and metadata.get("title"):
+                    return metadata["title"]
+        except (OSError, ValueError) as exc:
+            logger.warning(f"Could not resolve title for {doi}: {exc}")
+        with pymupdf.open(path) as paper:
+            return (paper.metadata.get("title") or "").strip()
+
+
 def rename(out_dir, path, name=None, identifier=None) -> str:
     """
     Renames a PDF to either the given name or its appropriate title, if
@@ -221,29 +250,10 @@ def rename(out_dir, path, name=None, identifier=None) -> str:
     """
 
     logger.info("Finding paper title")
-    pdf2doi.config.set("verbose", False)
 
     try:
         if name is None:
-            identifiers = parse_ids_from_text(identifier or "", ["doi"])
-            raw_validation_info = None
-            if len(identifiers) == 1:
-                # The fetch already resolved this paper. Do not rediscover its
-                # identifier by extracting the PDF and searching Google again.
-                known = identifiers[0]
-                raw_validation_info = pdf2doi.finders.validate(known["id"], known["type"])
-            if not raw_validation_info:
-                result_info = pdf2doi.pdf2doi(path)
-                if not result_info:
-                    return path
-                raw_validation_info = result_info["validation_info"]
-            if not raw_validation_info:
-                return path
-            if isinstance(raw_validation_info, (str, bytes, bytearray)):
-                validation_info = json.loads(raw_validation_info)
-            else:
-                validation_info = raw_validation_info
-            name = validation_info.get("title")
+            name = paper_title(path, identifier)
 
         if name:
             name = BeautifulSoup(name, "html.parser").get_text()

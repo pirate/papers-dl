@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import fitz
+import pymupdf
 
 from fetch.fetch import rename
 
@@ -52,7 +52,7 @@ class TestOpenAccessCLI(unittest.TestCase):
             self.assertTrue(files[0].read_bytes().startswith(b"%PDF-"))
             if expected_filename is not None:
                 self.assertEqual(files[0].name, expected_filename)
-            with fitz.open(files[0]) as paper:
+            with pymupdf.open(files[0]) as paper:
                 self.assertGreater(paper.page_count, 0)
                 if expected_pages is not None:
                     self.assertEqual(paper.page_count, expected_pages)
@@ -61,10 +61,22 @@ class TestOpenAccessCLI(unittest.TestCase):
                     self.assertIn(expected_doi, paper[0].get_text())
             return result
 
+    def test_embedded_title_without_a_doi(self):
+        with tempfile.TemporaryDirectory() as output:
+            original = Path(output) / "paper.pdf"
+            with pymupdf.open() as paper:
+                paper.new_page()
+                paper.set_metadata({"title": "Distilling the Knowledge in a Neural Network"})
+                paper.save(original)
+            content = original.read_bytes()
+            renamed = Path(rename(output, str(original)))
+            self.assertEqual(renamed.name, "Distilling the Knowledge in a Neural Network.pdf")
+            self.assertEqual(renamed.read_bytes(), content)
+
     def test_title_rename_preserves_pdf_bytes_and_output_directory(self):
         with tempfile.TemporaryDirectory() as output:
             original = Path(output) / "paper.pdf"
-            with fitz.open() as paper:
+            with pymupdf.open() as paper:
                 page = paper.new_page()
                 page.insert_text((72, 72), "Real PDF rename preservation")
                 paper.save(original)
@@ -76,7 +88,7 @@ class TestOpenAccessCLI(unittest.TestCase):
             self.assertFalse(original.exists())
             self.assertEqual(renamed.read_bytes(), content)
             self.assertEqual(list(Path(output).iterdir()), [renamed])
-            with fitz.open(renamed) as paper:
+            with pymupdf.open(renamed) as paper:
                 self.assertEqual(paper.page_count, 1)
                 self.assertIn("Real PDF rename preservation", paper[0].get_text())
 
@@ -93,7 +105,7 @@ class TestOpenAccessCLI(unittest.TestCase):
             saved = {}
             for index, title in enumerate(titles):
                 original = Path(output) / f"source-{index}.pdf"
-                with fitz.open() as paper:
+                with pymupdf.open() as paper:
                     page = paper.new_page()
                     page.insert_text((72, 72), f"Complete paper {index}")
                     paper.save(original)
@@ -107,7 +119,7 @@ class TestOpenAccessCLI(unittest.TestCase):
                 self.assertNotIn(renamed, saved)
                 self.assertFalse(original.exists())
                 saved[renamed] = content
-                with fitz.open(renamed) as paper:
+                with pymupdf.open(renamed) as paper:
                     self.assertEqual(paper.page_count, 1)
                     self.assertIn(f"Complete paper {index}", paper[0].get_text())
             self.assertEqual(set(Path(output).iterdir()), set(saved))
