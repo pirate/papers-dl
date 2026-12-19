@@ -8,6 +8,25 @@ test_paper_title = "Parrots Voluntarily Help Each Other to Obtain Food Rewards"
 
 
 class TestCLI(unittest.TestCase):
+    def test_retired_provider_never_starts_discovery(self):
+        for providers, expected in [("scidb", 1), ("scidb,arxiv", 0)]:
+            with self.subTest(providers=providers):
+                result = subprocess.run(
+                    [
+                        sys.executable, "src/papers_dl.py", "-v", "fetch",
+                        "http://127.0.0.1:1/10.21105/joss.01112", "-p", providers,
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                )
+                self.assertEqual(result.returncode, expected, result.stderr)
+                self.assertIn("scidb is disabled", result.stderr)
+                self.assertNotIn("searching SciDB", result.stderr)
+                self.assertNotIn("matching scihub urls", result.stderr)
+                if expected == 0:
+                    self.assertIn("matching providers: ['arxiv']", result.stderr)
+
     def test_parse_requires_literal_doi_period(self):
         result = subprocess.run(
             [

@@ -24,7 +24,6 @@ from providers import (
     osti,
     pmc,
     publisher,
-    scidb,
     scihub,
     zenodo,
 )
@@ -42,7 +41,6 @@ all_providers = [
     "ntrs",
     "osti",
     "hal",
-    "scidb",
     "arxiv",
 ]
 
@@ -101,15 +99,16 @@ async def get_urls(session, identifier, providers):
             urls.extend(await hal.get_urls(session, identifier))
         if mp == "scihub":
             urls.extend(await scihub.get_direct_urls(session, identifier))
-        if mp == "scidb":
-            urls.append(await scidb.get_url(session, identifier))
         if mp == "arxiv":
             urls.append(await arxiv.get_url(identifier))
 
     # if the catch-all "scihub" provider isn't given, we look for
     # specific Sci-Hub urls. if we find specific Sci-Hub URLs in the
     # user input, we only use those
-    specific_providers = [p for p in providers if p not in matching_providers]
+    # Retired provider names must never trigger a mirror directory request.
+    specific_providers = [
+        p for p in providers if p and p not in matching_providers and p.casefold() != "scidb"
+    ]
     if "scihub" not in providers and specific_providers:
         matching_scihub_urls = match_available_providers(
             specific_providers, await scihub.get_available_scihub_urls()
@@ -172,6 +171,11 @@ async def fetch(session, identifier, providers) -> tuple | None:
         if providers == "all"
         else [p.strip() for p in providers.split(",")]
     )
+    if any(p.casefold() == "scidb" for p in selected):
+        logger.warning("scidb is disabled")
+        selected = [p for p in selected if p and p.casefold() != "scidb"]
+        if not selected:
+            raise ValueError("scidb is disabled")
     # Download before discovering the next provider, so a dead mirror or slow
     # repository cannot delay a PDF already found by an earlier provider.
     seen = set()

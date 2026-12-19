@@ -27,9 +27,6 @@ papers-dl -v fetch -p "scihub" -o "papers" "10.1107/s0907444905036693"
 # fetch paper from specific Sci-Hub URL:
 papers-dl fetch -p "sci-hub.ee" "10.1107/s0907444905036693"
 
-# fetch paper from SciDB (Anna's Archive):
-papers-dl fetch -p "scidb" "10.1107/s0907444905036693"
-
 # discover an openly accessible PDF from a DOI or publisher landing page:
 papers-dl fetch -p "publisher" "https://joss.theoj.org/papers/10.21105/joss.01112"
 
@@ -39,7 +36,7 @@ papers-dl fetch -p "pmc" "10.1126/sciadv.1602552"
 
 The default `all` selection tries `scihub`, `unpaywall`, `pmc`, `europepmc`,
 `biorxiv`, `medrxiv`, `publisher`, `zenodo`, `figshare`, `ntrs`, `osti`, `hal`,
-`scidb`, and `arxiv` in that order. Each provider's PDFs are tried before moving
+and `arxiv` in that order. Each provider's PDFs are tried before moving
 to the next provider; the first successful PDF stops the search. A
 comma-separated provider list uses the supplied order.
 
@@ -144,7 +141,6 @@ This project started as a fork of [scihub.py](https://github.com/zaytoun/scihub.
 
 - [Scidownl](https://pypi.org/project/scidownl/)
 - [arxiv-dl](https://pypi.org/project/arxiv-dl/)
-- [Anna's Archive API](https://github.com/dheison0/annas-archive-api)
 
 ### Roadmap
 
