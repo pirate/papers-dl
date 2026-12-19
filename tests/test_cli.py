@@ -27,6 +27,28 @@ class TestCLI(unittest.TestCase):
                 if expected == 0:
                     self.assertIn("matching providers: ['arxiv']", result.stderr)
 
+    def test_parse_complete_dois_without_prefixes_or_query_parameters(self):
+        result = subprocess.run(
+            [sys.executable, "src/papers_dl.py", "parse", "-m", "doi", "-f", "jsonl"],
+            input=(
+                "10.1021/ci300367a 10.1002/ana.25642&volume=87 "
+                "10.1002/pds.1926& 10.1207/s15327906mbr3901&1_2 "
+                "10.1002/(SICI)1099-0844(199912)17:4<290::AID-CBF849>3.0.CO;2-P"
+            ),
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertCountEqual(
+            [json.loads(line)["id"] for line in result.stdout.splitlines()],
+            [
+                "10.1021/ci300367a", "10.1002/ana.25642", "10.1002/pds.1926",
+                "10.1207/s15327906mbr3901&1_2",
+                "10.1002/(SICI)1099-0844(199912)17:4<290::AID-CBF849>3.0.CO;2-P",
+            ],
+        )
+
     def test_parse_requires_literal_doi_period(self):
         result = subprocess.run(
             [
